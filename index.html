@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Cantiere 26_071 Gardesana</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- Barra superiore -->
+<header id="topbar">
+  <div class="brand">
+    <strong>26_071 Gardesana</strong>
+    <span>Gestione operativa del cantiere</span>
+  </div>
+  <div class="tb-r"><button id="modePill" class="pill" title="Dati salvati sul telefono">…</button><button id="btnHelp" class="help" title="Guida rapida">?</button></div>
+</header>
+
+<!-- Giorno visualizzato -->
+<div id="daybar">
+  <button id="dayPrev" aria-label="Giorno precedente">‹</button>
+  <label id="dayLbl"><span id="dayTxt"></span><input type="date" id="dayInp"></label>
+  <button id="dayNext" aria-label="Giorno successivo">›</button>
+</div>
+
+<!-- Pulsanti laterali -->
+<div id="sidebtns">
+  <button class="rb" id="btnLayers" title="Cantieri, sfondo e legenda"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-7.6 8.8L2 13l10 5 10-5-2.4-1.2L12 15.6 4.4 11.8Zm0 4.9L2 17.9l10 5 10-5-2.4-1.2L12 20.5l-7.6-3.8Z"/></svg></button>
+  <button class="rb" id="btnProgetto" title="Progetto definitivo: tavole, condotte, impianti, pozzetti"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3V3Zm2 2v14h14V5H5Zm2 2h4v4H7V7Zm6 0h4v2h-4V7Zm0 4h4v2h-4v-2Zm-6 4h10v2H7v-2Z"/></svg></button>
+  <button class="rb" id="btnGps" title="Posizione GPS"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.06A7 7 0 0 0 13 5.06V3h-2v2.06A7 7 0 0 0 5.06 11H3v2h2.06A7 7 0 0 0 11 18.94V21h2v-2.06A7 7 0 0 0 18.94 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg></button>
+  <button class="rb" id="btnFit" title="Vista di tutta l'area dei lavori"><svg viewBox="0 0 24 24"><path d="M3 9V3h6v2H5v4H3Zm12-6h6v6h-2V5h-4V3ZM3 15h2v4h4v2H3v-6Zm16 0h2v6h-6v-2h4v-4Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="rb" id="btnGiornale" title="Giornale del giorno ed esportazione"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM7 11v2h10v-2H7Zm0 4v2h10v-2H7Z"/></svg></button>
+  <button class="rb" id="btnSettings" title="Preposto, dati e anagrafica"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></svg></button>
+</div>
+
+<!-- Pulsante cantiere mobile -->
+<button id="fab" title="Segna il cantiere lungo la tratta con il GPS"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span>Cantiere mobile</span></button>
+
+<!-- Mirino per posizionamento -->
+<div id="crosshair" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="6" fill="none" stroke="#fff" stroke-width="4"/><circle cx="20" cy="20" r="6" fill="none" stroke="#d6336c" stroke-width="2"/><path d="M20 0v12M20 28v12M0 20h12M28 20h12" stroke="#fff" stroke-width="4"/><path d="M20 0v12M20 28v12M0 20h12M28 20h12" stroke="#d6336c" stroke-width="2"/></svg></div>
+<div id="placebar" class="bar" hidden>
+  <div class="bar-msg" id="placeMsg">Ricerca posizione GPS…</div>
+  <div class="bar-sub" id="placeSub"></div>
+  <div class="bar-btns">
+    <button class="btn ghost" id="placeCancel">Annulla</button>
+    <button class="btn" id="placeGps">Torna al GPS</button>
+    <button class="btn primary" id="placeOk">Conferma</button>
+  </div>
+</div>
+
+<!-- Info posizione -->
+<footer id="coordbar">
+  <span id="cbTratta">Tratta: –</span>
+  <span id="cbFoglio">Tavola: –</span>
+  <span id="cbAcc"></span>
+</footer>
+
+<!-- Livelli e legenda: sfondo, cantieri e progetto definitivo (come nella webapp del sopralluogo) -->
+<aside id="panelLayers" class="panel" hidden>
+  <div class="panel-head"><h2>Livelli e legenda</h2><button class="x" data-close>×</button></div>
+  <div class="panel-body">
+    <h3>Sfondo</h3>
+    <div class="seg" id="baseSeg">
+      <button data-base="sat" class="on">Satellite</button>
+      <button data-base="osm">Stradale</button>
+      <button data-base="none">Nessuno</button>
+    </div>
+    <h3>Cantieri</h3>
+    <div id="legendCantieri"></div>
+
+    <h2 class="sec" id="secProgetto">Progetto definitivo</h2>
+    <h3>Planimetrie di progetto</h3>
+    <label class="row"><input type="checkbox" id="lyTavole" checked> Tavole B-14 ÷ B-46 (raster)</label>
+    <div class="slider"><span>Opacità</span><input type="range" id="opTavole" min="0" max="100" value="85"><b id="opTavoleV">85%</b></div>
+    <label class="row"><input type="checkbox" id="lyGenerale"> Planimetria generale nord (raster)</label>
+    <div class="slider"><span>Opacità</span><input type="range" id="opGenerale" min="0" max="100" value="90"><b id="opGeneraleV">90%</b></div>
+    <label class="row"><input type="checkbox" id="lyFogli"> Quadro d'unione fogli</label>
+    <div class="goto">
+      <select id="gotoFoglio"><option value="">Vai al foglio…</option></select>
+    </div>
+
+    <h3>Opere di progetto</h3>
+    <div id="legendVec"></div>
+
+    <h3>Fuori linea</h3>
+    <p class="muted small">Le tavole B-30 ÷ B-34 non sono ancora georeferenziate e non compaiono in mappa.</p>
+
+    <h3>Offline</h3>
+    <p class="muted small">Scarica sul telefono le planimetrie (fino a dettaglio 1:1000 circa, ~40 MB) per usarle anche senza rete. Le zone visitate restano comunque in memoria.</p>
+    <button class="btn wide" id="btnOffline">Scarica planimetrie per uso offline</button>
+    <div id="offlineProg" class="prog" hidden><div></div><span></span></div>
+
+    <h3>Tavole PDF</h3>
+    <p class="muted small">Tocca un impianto, una vasca o un pozzetto sulla mappa per aprire le tavole collegate. <span id="docsInfo"></span> Scaricale prima di partire per consultarle anche senza rete.</p>
+    <button class="btn wide" id="btnDocsOffline">Scarica tavole PDF per uso offline</button>
+    <div id="docsProg" class="prog" hidden><div></div><span></span></div>
+    <p class="muted small" id="docsState"></p>
+    </div>
+</aside>
+
+<!-- Scheda cantiere fisso -->
+<aside id="panelSite" class="panel" hidden>
+  <div class="panel-head"><h2 id="siteTitle">Cantiere</h2><button class="x" data-close>×</button></div>
+  <div class="panel-body" id="siteBody"></div>
+</aside>
+
+<!-- Scheda registrazione -->
+<aside id="panelForm" class="panel tall" hidden>
+  <div class="panel-head"><h2 id="formTitle">Registrazione</h2><button class="x" data-close>×</button></div>
+  <div class="panel-body">
+    <form id="rform" autocomplete="off">
+      <div class="meta" id="fMeta"></div>
+
+      <div id="fPosBox" class="field">
+        <label for="fTratta">Tratta e progressive</label>
+        <select id="fTratta"></select>
+        <div class="pk-grid">
+          <div><span>Progressiva inizio</span><input id="fPkDa" inputmode="numeric" placeholder="m"><b id="fPkDaF"></b></div>
+          <div><span>Progressiva fine</span><input id="fPkA" inputmode="numeric" placeholder="m"><b id="fPkAF"></b></div>
+        </div>
+        <div class="pk-btns">
+          <button type="button" class="btn ghost" id="fFineGps">Fine cantiere: posizione GPS attuale</button>
+        </div>
+        <div class="hint" id="fPosHint"></div>
+      </div>
+
+      <div class="two">
+        <div class="field">
+          <label for="fData">Giorno</label>
+          <input type="date" id="fData" required>
+        </div>
+        <div class="field">
+          <label for="fSquadra">Squadra</label>
+          <input id="fSquadra" placeholder="Es. Squadra GH 1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fPreposto">Preposto</label>
+        <input id="fPreposto" list="dlPreposti" required placeholder="Nome e cognome">
+        <datalist id="dlPreposti"></datalist>
+      </div>
+
+      <div class="field">
+        <label>Lavorazioni del giorno</label>
+        <div id="fLav"></div>
+      </div>
+      <div class="field" id="fMetriBox" hidden>
+        <label for="fMetri">Metri di condotta posati oggi</label>
+        <input id="fMetri" inputmode="decimal" placeholder="m">
+      </div>
+
+      <div class="field">
+        <label>Personale presente <span class="cnt" id="fPersN"></span></label>
+        <div class="pick" id="fPers"></div>
+      </div>
+      <div class="field">
+        <label>Mezzi presenti <span class="cnt" id="fMezN"></span></label>
+        <div class="pick" id="fMez"></div>
+      </div>
+
+      <div class="field">
+        <label>Meteo</label>
+        <div class="chips" id="fMeteo"></div>
+      </div>
+      <div class="field">
+        <label for="fNote">Note</label>
+        <textarea id="fNote" rows="3" placeholder="Avanzamento, problemi, interferenze, visite di DL e CSE…"></textarea>
+      </div>
+      <div class="warn" id="fWarn" hidden></div>
+      <div class="form-btns">
+        <button type="button" class="btn danger" id="fDelete">Elimina</button>
+        <button type="submit" class="btn primary">Salva</button>
+      </div>
+    </form>
+  </div>
+</aside>
+
+<!-- Giornale -->
+<aside id="panelGiornale" class="panel tall" hidden>
+  <div class="panel-head"><h2 id="gTitle">Giornale</h2><button class="x" data-close>×</button></div>
+  <div class="panel-body">
+    <div id="gTot" class="tot"></div>
+    <div id="gList"></div>
+    <h3>Esporta (CSV per Excel)</h3>
+    <div class="two">
+      <div class="field"><label for="exDal">Dal</label><input type="date" id="exDal"></div>
+      <div class="field"><label for="exAl">Al</label><input type="date" id="exAl"></div>
+    </div>
+    <div class="exp">
+      <button class="btn" id="btnExpReg">Registrazioni (una riga per cantiere)</button>
+      <button class="btn" id="btnExpPres">Presenze nominative di personale e mezzi</button>
+    </div>
+    <p class="muted small" id="exInfo"></p>
+  </div>
+</aside>
+
+<!-- Preposto, dati e anagrafica -->
+<aside id="panelSettings" class="panel tall" hidden>
+  <div class="panel-head"><h2>Preposto, dati e anagrafica</h2><button class="x" data-close>×</button></div>
+  <div class="panel-body">
+    <div class="field">
+      <label for="sPreposto">Preposto su questo telefono</label>
+      <input id="sPreposto" list="dlPreposti" placeholder="Nome e cognome">
+    </div>
+    <div class="field">
+      <label for="sSquadra">Squadra abituale</label>
+      <input id="sSquadra" placeholder="Es. Squadra GH 1">
+    </div>
+
+    <h3>Registrazioni su questo telefono</h3>
+    <div id="sDataState" class="meta"></div>
+    <div class="exp">
+      <button class="btn primary" id="btnShare">Invia le registrazioni all'ufficio (file)</button>
+      <button class="btn" id="btnImport">Importa registrazioni da altri telefoni</button>
+      <input type="file" id="importFile" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="muted small">Le registrazioni restano salvate nel telefono, anche senza rete. Per riunirle, ogni preposto invia il file (WhatsApp, mail…) e in ufficio si importano tutti i file in una sola app: le registrazioni uguali non si duplicano.</p>
+
+    <div id="demoBox">
+      <h3>Dimostrazione</h3>
+      <p class="muted small" id="demoInfo"></p>
+      <div class="exp">
+        <button class="btn" id="btnDemoReload">Ricarica le giornate di esempio</button>
+        <button class="btn ghost" id="btnDemoClear">Togli le giornate di esempio</button>
+      </div>
+    </div>
+
+    <h3>Anagrafica</h3>
+    <p class="muted small" id="sAnagInfo"></p>
+    <div class="seg" id="anagSeg"><button data-k="pers" class="on">Personale</button><button data-k="mez">Mezzi</button></div>
+    <div id="anagList"></div>
+    <hr>
+    <button class="btn danger wide" id="btnWipe">Cancella tutte le registrazioni di questo telefono</button>
+  </div>
+</aside>
+
+<!-- Guida rapida -->
+<div id="intro" hidden>
+  <div class="intro-card" role="dialog" aria-labelledby="introT">
+    <h2 id="introT">Cantiere 26_071 Gardesana</h2>
+    <p class="intro-sub">Presenze giornaliere di personale e mezzi nei cantieri fissi e nei cantieri che avanzano lungo la tratta.</p>
+    <ul class="intro-list">
+      <li><span class="ii sitei"></span><div><b>Tocca un cantiere fisso</b> (campo base, aree di supporto, impianti, pozzi, vasca) e registra le presenze del giorno.</div></li>
+      <li><span class="ii fabi"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg></span><div><b>Cantiere mobile</b> – il preposto, sul posto, segna con il GPS il punto del cantiere: tratta e progressiva si compilano da sole.</div></li>
+      <li><span class="ii daybi">‹›</span><div><b>Giorno</b> – in alto scegli il giorno da vedere sulla mappa.</div></li>
+      <li><span class="ii" data-ico="btnProgetto"></span><div><b>Progetto definitivo</b> – tavole, condotte, impianti, vasche e pozzetti; tocca un impianto per aprire le tavole PDF.</div></li>
+      <li><span class="ii" data-ico="btnGiornale"></span><div><b>Giornale</b> – riepilogo del giorno ed esportazione per Excel.</div></li>
+      <li><span class="ii" data-ico="btnSettings"></span><div><b>Preposto e dati</b> – il tuo nome, l'anagrafica e l'invio delle registrazioni all'ufficio.</div></li>
+    </ul>
+    <div class="intro-tip" id="introTip"><b>Anche senza rete:</b> le registrazioni restano salvate sul telefono.</div>
+    <label class="intro-chk"><input type="checkbox" id="introHide"> Non mostrare all'avvio</label>
+    <button class="btn primary wide" id="introOk">Inizia</button>
+    <p class="intro-foot">Puoi riaprire questa guida con il tasto <b>?</b> in alto.</p>
+  </div>
+</div>
+
+<!-- Visualizzatore tavole PDF -->
+<div id="pdfview" hidden>
+  <div class="pv-head">
+    <button class="pv-back" id="pvClose"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12l6.6-6.6Z"/></svg>Mappa</button>
+    <div class="pv-title" id="pvTitle"></div>
+    <div class="pv-pages" id="pvPages" hidden><button id="pvPrev">‹</button><span id="pvPageN"></span><button id="pvNext">›</button></div>
+  </div>
+  <div id="pvMap"></div>
+  <div id="pvMsg" hidden></div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="data/cantiere.js"></script>
+<script src="data/anagrafica.js"></script>
+<script src="data/progetto.js"></script>
+<script src="lib/leaflet.js"></script>
+<script src="lib/leaflet-rotate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
